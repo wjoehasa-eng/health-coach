@@ -213,8 +213,21 @@ window.__LG_CFG = { keys: ["hc_data_v1"], msg: '시트에서 불러오는 중…
   /* ---------- 날짜 상세 ---------- */
   .daycard .dh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
   .daycard .dh b{font-size:15px;font-weight:800;letter-spacing:-.3px}
-  .tag{display:inline-block;font-size:10px;font-weight:800;color:var(--blue);background:var(--blue-soft);
-    border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+  .tag.dataref{color:var(--ink2);background:#EFF1F4}
+  .cell.dataref .n{box-shadow:inset 0 0 0 1.5px #B0B8C1}
+
+  /* ---------- 데이터 기준일 안내 ---------- */
+  .stalebar{margin-top:12px;padding:12px;border-radius:16px;
+    background:#FFF8E9;box-shadow:inset 0 0 0 1px #F3E1BC}
+  .stalebar .sbrow{display:flex;align-items:flex-start;gap:10px}
+  .stalebar .sbi{font-size:17px;flex:none;line-height:1.2}
+  .stalebar .sbt{min-width:0;flex:1}
+  .stalebar .sbt b{display:block;font-size:12.5px;font-weight:800;color:#8A5A00;letter-spacing:-.2px}
+  .stalebar .sbt span{display:block;font-size:10.8px;color:#A16207;font-weight:600;margin-top:2px;line-height:1.45}
+  .stalebar .sbb{display:block;width:100%;margin-top:9px;border:0;border-radius:11px;background:#F79009;color:#fff;
+    font:inherit;font-size:11.5px;font-weight:800;padding:9px 10px;cursor:pointer;letter-spacing:-.2px}
+  .stalebar .sbb:disabled{opacity:.6}
+  .stalebar.slim{margin-top:0;margin-bottom:12px}
   .dhsum{font-size:11.5px;color:var(--ink2);font-weight:700}
   .dact{padding:12px 0 2px;border-top:1px solid var(--line);margin-top:10px}
   .dh2{display:flex;align-items:center;gap:10px}
@@ -576,7 +589,7 @@ var S = {
   logMonth:"all"
 };
 
-var D = null, A = [], TODAY = 0, M = {};
+var D = null, A = [], TODAY = 0, DATA_END = 0, M = {};
 
 /* =========================================================
    1. 유틸
@@ -588,6 +601,14 @@ function esc(s){
   });
 }
 function d2t(s){ var p = s.split("-").map(Number); return Date.UTC(p[0], p[1]-1, p[2]); }
+/* 실제 오늘(자정 기준). 화면을 그릴 때마다 새로 계산해 자정을 넘겨도 어제로 남지 않습니다. */
+function todayStart(){ var n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); }
+function ts2s(ts){
+  var d = new Date(ts);
+  return d.getUTCFullYear() + "-" + String(d.getUTCMonth()+1).padStart(2,"0") + "-" + String(d.getUTCDate()).padStart(2,"0");
+}
+/* 데이터 마지막 날(D.dataTo)이 실제 오늘에서 며칠 지났는지 */
+function staleDays(){ return DATA_END ? Math.max(0, Math.round((todayStart() - DATA_END) / DAY)) : 0; }
 function fmtMD(s){ var p = s.split("-"); return (+p[1]) + "/" + (+p[2]); }
 function wdOf(s){ return WD[new Date(d2t(s)).getUTCDay()]; }
 function mKey(ts){
@@ -686,7 +707,8 @@ function derive(){
     if (a.date === b.date) return b.time.localeCompare(a.time);
     return b.date.localeCompare(a.date);
   });
-  TODAY = d2t(D.dataTo);
+  DATA_END = d2t(D.dataTo);
+  TODAY = DATA_END;   /* 추이 기간·주 계산은 데이터가 끝난 날을 기준으로 합니다(‘오늘’ 표시와는 별개). */
 
   var restDay = D.health.filter(function(h){ return h.rest != null; })
     .map(function(h){ return { ts: d2t(h.date), label: fmtMD(h.date), v: h.rest }; })
@@ -940,14 +962,15 @@ function nextTip(){
   var now = D.resting.now, base = (D.resting.last7 != null ? D.resting.last7 : D.resting.avg);
   var rise = (now != null && base != null) ? now - base : 0;
   var last = A.length ? A[0].date : null;
-  var gap = last ? Math.round((TODAY - d2t(last)) / DAY) : null;
+  var gap = last ? Math.round((todayStart() - d2t(last)) / DAY) : null;
   var wk = D.intensityThisWeek, goal = D.intensityGoal || GOAL;
+  var wkLabel = staleDays() >= 2 ? "마지막 기록 주" : "이번 주";
   var remain = Math.max(0, goal - wk);
   var lowPct = D.zoneTotals.lowPct;
   var highPct = (lowPct == null) ? 0 : 100 - lowPct;
   var meta = [];
   if (lowPct != null) meta.push("가벼운 " + lowPct + "% · 힘든 " + highPct + "%");
-  meta.push("이번 주 " + wk + "/" + goal + "분");
+  meta.push(wkLabel + " " + wk + "/" + goal + "분");
   if (gap != null) meta.push(gap <= 0 ? "마지막 운동 오늘" : "마지막 운동 " + gap + "일 전");
   meta = meta.join(" · ");
 
@@ -978,7 +1001,7 @@ function nextTip(){
   }
   /* 6. 그 밖에는 지금 균형을 이어 가는 처방 */
   return { cls:"done", ic:"🏃",
-    t:"균형 좋아요, 존2 " + z2t + " 30분으로 이번 주 " + remain + "분 채우기", m: meta };
+    t:"균형 좋아요, 존2 " + z2t + " 30분으로 " + (staleDays() >= 2 ? "마지막 기록 주의 " : "이번 주 ") + remain + "분 채우기", m: meta };
 }
 
 function coachCard(){
@@ -991,6 +1014,31 @@ function coachCard(){
       '<div class="cm">' + tip.m + '</div>' +
     '</div>' +
   '</div>';
+}
+
+/* 데이터 마지막 날이 오늘에서 며칠 지났으면 시트 새로 불러오기를 안내합니다. */
+function staleBanner(sfx){
+  var n = staleDays();
+  if (n < 2) return "";
+  return '<div class="stalebar' + (sfx === "cal" ? ' slim' : '') + '" role="status">' +
+    '<div class="sbrow"><div class="sbi">\uD83D\uDDD3\uFE0F</div>' +
+    '<div class="sbt"><b>데이터가 ' + n + '일 지났어요</b>' +
+      '<span>데이터 기준일 ' + D.dataTo.replace(/-/g, ".") + ' \u00B7 시트에서 새로 불러오면 오늘 기준으로 다시 계산해요</span></div></div>' +
+    '<button class="sbb" id="stale_' + sfx + '">시트 새로 불러오기</button>' +
+  '</div>';
+}
+function wireStale(sfx){
+  var b = $("stale_" + sfx);
+  if (!b) return;
+  b.onclick = function(){
+    var url = storedUrl();
+    if (!url){ openSet(); return; }
+    b.disabled = true; b.textContent = "불러오는 중…";
+    syncSheet(url, function(res){
+      toast(res.msg || "불러오지 못했어요");
+      if (!res.ok){ b.disabled = false; b.textContent = "시트 새로 불러오기"; }
+    });
+  };
 }
 
 function renderSummary(){
@@ -1044,12 +1092,13 @@ function renderSummary(){
     (acsm ? " · ACSM " + acsm + " " + (acsmOk ? "Excellent" : "Good 이하") : "");
 
   var html =
+    staleBanner("sum") +
     coachCard() +
     '<div class="sec-h">지금 우선순위 3가지</div>' +
     sigCard(s1, "🔥", "지방·혈관 태우기", b1,
       lowPct + '<i>%</i>', "가벼운 구간(존1~2) 비중", "목표 70~80%", d1) +
-    sigCard(s2, "⏱️", "이번 주 150분 달성", b2,
-      wk + '<i>/150분</i>', "중고강도 운동 시간", "", d2) +
+    sigCard(s2, "⏱️", (staleDays() >= 2 ? "데이터 마지막 주 150분" : "이번 주 150분 달성"), b2,
+      wk + '<i>/150분</i>', (staleDays() >= 2 ? "기록된 마지막 주의 중고강도 운동 시간" : "중고강도 운동 시간"), "", d2) +
     sigCard(s3, "🫀", "심장 기초체력", b3,
       restNow + '<i>bpm</i> · ' + vo2, "안정시 심박 · 심폐 체력(VO2 Max)", "", d3) +
     '<div class="src">' + srcTxt + '</div>' +
@@ -1082,6 +1131,7 @@ function renderSummary(){
     '<div class="footnote">가민 앱은 활동 하나하나의 구간만 보여줍니다. 여기서는 기간 누적 비중·심박 효율·150분 흐름을 합쳐서 방향을 계산합니다.</div>';
 
   $("view-sum").innerHTML = html;
+  wireStale("sum");
 }
 
 
@@ -1122,7 +1172,8 @@ function renderCalendar(){
     var h = healthOn(date);
     var cls = "cell";
     if (date === S.selDay) cls += " sel";
-    if (date === D.dataTo) cls += " today";
+    if (date === ts2s(todayStart())) cls += " today";
+    else if (date === D.dataTo) cls += " dataref";
     var inner = '<span class="n">' + dn + '</span>';
     if (acts.length){
       var m = 0, km = 0;
@@ -1141,6 +1192,7 @@ function renderCalendar(){
   var curPct = Math.min(100, Math.round(curWeek.v / GOAL * 100));
 
   var html =
+    staleBanner("cal") +
     '<div class="monthbar">' +
       '<div class="mon">' + Y + '년 ' + Mo + '월' +
         '<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="#191F28" stroke-width="2.4" stroke-linecap="round"/></svg></div>' +
@@ -1155,7 +1207,7 @@ function renderCalendar(){
         '<div><div class="k">총 운동 시간</div><div class="v">' + (totalMin >= 60 ? Math.floor(totalMin/60) + '<span>시간</span> ' + Math.round(totalMin%60) + '<span>분</span>' : Math.round(totalMin) + '<span>분</span>') + '</div></div>' +
         '<div><div class="k">150분 달성 주</div><div class="v">' + doneWeeks + '<span>/' + weeks.length + '주</span></div></div>' +
       '</div>' +
-      (mk === D.dataTo.slice(0,7) ? '<div class="sumweek"><span>이번 주</span><div class="bar"><i style="width:' + curPct + '%"></i></div><b>' + curWeek.v + '분</b><span>/' + GOAL + '</span></div>' : '') +
+      (mk === D.dataTo.slice(0,7) ? '<div class="sumweek"><span>' + (staleDays() >= 2 ? "마지막 기록 주" : "이번 주") + '</span><div class="bar"><i style="width:' + curPct + '%"></i></div><b>' + curWeek.v + '분</b><span>/' + GOAL + '</span></div>' : '') +
     '</div>' +
     '<div class="src">' + Mo + '월 1~' + (mk === D.dataTo.slice(0,7) ? (+D.dataTo.slice(8,10)) : daysInMonth) + '일 중 기록 ' + monthActs.length + '회' +
       ' · 150분 달성 주는 월~일 기준(가민 중고강도 운동시간) · 동그라미 색: <span style="color:#12B76A;font-weight:800">초록 가벼움</span> / <span style="color:#FF8B3D;font-weight:800">주황 고강도</span></div>' +
@@ -1164,6 +1216,7 @@ function renderCalendar(){
     '<div id="daydetail"></div>';
 
   $("view-cal").innerHTML = html;
+  wireStale("cal");
   $("prevM").onclick = function(){ shiftMonth(-1); };
   $("nextM").onclick = function(){ shiftMonth(1); };
   Array.prototype.forEach.call($("view-cal").querySelectorAll(".cell[data-date]"), function(b){
@@ -1178,8 +1231,10 @@ function renderDay(){
   var acts = actsOn(date);
   var h = healthOn(date);
   var title = (+date.slice(5,7)) + "월 " + (+date.slice(8,10)) + "일 (" + wdOf(date) + ")";
+  var isToday = date === ts2s(todayStart());
   var html = '<div class="card daycard"><div class="dh"><div><b>' + title + '</b>' +
-    (date === D.dataTo ? '<span class="tag">오늘</span>' : '') + '</div>';
+    (isToday ? '<span class="tag">오늘</span>' : '') +
+    (!isToday && date === D.dataTo ? '<span class="tag dataref">데이터 기준일</span>' : '') + '</div>';
   if (acts.length){
     var tm = 0, km = 0;
     acts.forEach(function(a){ tm += actMin(a); km += a.km || 0; });
@@ -1943,7 +1998,10 @@ function applyData(data){
   derive();
   S.month = D.dataTo.slice(0, 7);
   var inMonth = A.filter(function(a){ return a.date.slice(0, 7) === S.month; });
-  S.selDay = inMonth.length ? inMonth[0].date : S.month + "-01";
+  var todayS = ts2s(todayStart());
+  S.selDay = (todayS >= D.dataFrom && todayS <= D.dataTo)
+    ? todayS
+    : (inMonth.length ? inMonth[0].date : S.month + "-01");
   S.metric = "rest"; S.gran = "week"; S.period = "전체";
   S.shareMode = "zone"; S.sharePeriod = "전체"; S.shareSel = null; S.logMonth = "all";
   showDashboard();
@@ -2201,6 +2259,16 @@ function boot(){
   };
   refreshInstall();
   wireSettings();
+
+  /* 자정을 넘겨 앱을 다시 열었을 때 ‘오늘’ 표시를 새 날짜로 다시 그립니다. */
+  var LAST_DAY = ts2s(todayStart());
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState !== "visible" || !D) return;
+    var s = ts2s(todayStart());
+    if (s === LAST_DAY) return;
+    LAST_DAY = s;
+    showTab(S.tab);
+  });
 
   /* #s= 링크로 열렸으면 주소를 저장하고 바로 시트와 맞춘다. */
   applyConnHash();
