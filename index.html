@@ -2522,7 +2522,7 @@ function renderQuick(){
     return '<option value="' + k + '">' + kd.i + " " + kd.n + '</option>';
   }).join("");
   var moods = MOODS.map(function(md){
-    return '<button class="mood' + (S.qmood === md.k ? " on" : "") + '" data-mood="' + md.k + '"><b>' + md.e + '</b>' + md.n + '</button>';
+    return '<button class="mood' + (S.qmood === md.k ? " on" : "") + '" data-mood="' + md.k + '" aria-pressed="' + (S.qmood === md.k ? "true" : "false") + '"><b>' + md.e + '</b>' + md.n + '</button>';
   }).join("");
   var acts = extraGet().acts.filter(function(a){ return a.date === date; });
   var list = "";
@@ -2570,7 +2570,9 @@ function renderQuick(){
       var k = b.getAttribute("data-mood");
       S.qmood = (S.qmood === k) ? "" : k;
       Array.prototype.forEach.call($("qMoods").querySelectorAll("[data-mood]"), function(x){
-        x.classList.toggle("on", x.getAttribute("data-mood") === S.qmood);
+        var on = x.getAttribute("data-mood") === S.qmood;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
       });
     };
   });
@@ -3151,14 +3153,22 @@ function wireImport(prefix){
   }
 }
 
+function healthDayCount(){
+  var m = {};
+  (D.health || []).forEach(function(h){ m[h.date] = 1; });
+  Object.keys(extraGet().days).forEach(function(d){ m[d] = 1; });
+  return Object.keys(m).length;
+}
 function refreshSetInfo(){
   var box = $("stInfo");
   renderSnaps();
   if (!D){ box.innerHTML = "<div>아직 불러온 데이터가 없어요. 스냅샷이 있으면 아래에서 되돌릴 수 있어요.</div>"; return; }
+  var manN = A.filter(function(a){ return a.manual; }).length;
   box.innerHTML =
-    "<div>마지막 업데이트 " + esc(String(D.updated || "-")) + " · 운동 " + D.activities.length + "건</div>" +
-    "<div>" + fmtMD(D.dataFrom) + " ~ " + fmtMD(D.dataTo) + " · 일일 건강 " + D.health.length + "일 · 주별 " + D.weekly.length + "주</div>" +
-    "<div>시트 연동 주소 " + (storedUrl() ? "저장됨" : "없음") + "</div>";
+    "<div>마지막 업데이트 " + esc(String(D.updated || "-")) + " · 운동 " + A.length + "건" +
+      (manN ? " (직접 " + manN + "건)" : "") + "</div>" +
+    "<div>" + fmtMD(DATA_FROM_S) + " ~ " + fmtMD(DATA_END_S) + " · 일일 건강 " + healthDayCount() + "일 · 주별 " + D.weekly.length + "주</div>" +
+    "<div>시트 연동 주소 " + (storedUrl() ? "저장됨" : "없음") + " · 목표 " + extraGet().goals.steps + "보 / " + extraGet().goals.sleep + "시간 / " + extraGet().goals.aerobic + "분</div>";
 }
 
 function openSet(){
