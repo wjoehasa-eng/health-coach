@@ -3,9 +3,11 @@
    - 전략: Network-first — 온라인일 때 항상 새 index.html 을 받고,
            오프라인일 때만 캐시로 대체한다.
    - 건강 기록(data.json)은 저장소에 없고 기기(localStorage)에만 있으므로
-     미리 캐시할 데이터 파일이 없다. */
+     미리 캐시할 데이터 파일이 없다.
+   - v9: 앱 v2.1(오늘 컨디션·주간 처방·존2 계산기·직접 기록·CSV) 반영,
+         설치된 폰에서도 새 화면을 바로 받도록 캐시 이름을 올렸다. */
 
-const CACHE = 'health-coach-v8';
+const CACHE = 'health-coach-v9';
 const SCOPE_PATH = new URL('./', self.location).pathname; // /health-coach/
 const ASSETS = [
   './',
