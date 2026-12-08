@@ -2616,7 +2616,8 @@ function renderDay(){
       html += '<div class="dact">' +
         '<div class="dh2"><span class="ic">' + kd.i + '</span>' +
           '<div><div class="t">' + esc(a.name) + (a.km ? ' · ' + a.km + 'km' : '') + '</div>' +
-          '<div class="dt">' + a.time + ' · ' + durTxt + (a.hrAvg ? ' · 평균 ' + a.hrAvg + 'bpm' : '') + '</div></div>' +
+          '<div class="dt">' + a.time + ' · ' + durTxt + (a.hrAvg ? ' · 평균 ' + a.hrAvg + 'bpm' : '') +
+            (a.manual ? ' · 직접 기록' : '') + '</div></div>' +
           (a.hrMax ? '<div class="bpm"><span>최고</span> ' + a.hrMax + '</div>' : '') +
         '</div>' +
         (a.zones ? zoneBar(a.zones) : '') +
@@ -2996,7 +2997,7 @@ function renderLog(){
     : list.map(function(a){
         var kd = kindOf(a.kind);
         var low = a.lowPct;
-        var ktag = "";
+        var ktag = a.manual ? '<span class="kd" style="background:#EEF1F5;color:#4E5968">직접</span>' : "";
         if (low != null){
           var high = a.highPct != null ? a.highPct : 100 - low;
           ktag = low >= 50
